@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str; // 1. Tambahkan baris ini
 
 class Invoice extends Model
 {
@@ -11,8 +12,18 @@ class Invoice extends Model
 
     protected $fillable = [
         'user_id', 'client_id', 'invoice_number', 'issue_date',
-        'due_date', 'subtotal', 'tax', 'total', 'status', 'notes'
+        'due_date', 'subtotal', 'tax', 'total', 'status', 'notes', 'uuid'
     ];
+
+    protected static function boot()
+    {
+        parent::boot();
+        static::creating(function ($invoice) {
+            if (empty($invoice->uuid)) {
+                $invoice->uuid = (string) Str::uuid();
+            }
+        });
+    }
 
     public function user() {
         return $this->belongsTo(User::class);

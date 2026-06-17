@@ -13,7 +13,8 @@ export default defineNuxtConfig({
 
     runtimeConfig: {
         public: {
-            apiBase: 'http://127.0.0.1:8000/api'
+            apiBase: 'http://127.0.0.1:8000/api',
+            midtransClientKey: process.env.NUXT_PUBLIC_MIDTRANS_CLIENT_KEY,
         }
     },
 

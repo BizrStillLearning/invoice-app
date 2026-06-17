@@ -3,11 +3,13 @@ import { ref, computed, onMounted } from 'vue'
 
 const token = useCookie('auth_token')
 const config = useRuntimeConfig()
+const { $swal } = useNuxtApp()
 
 if (!token.value) navigateTo('/login')
 
 const clients = ref([])
 const isLoading = ref(false)
+const masterItems = ref([])
 
 const form = ref({
   client_id: '',
@@ -18,6 +20,29 @@ const form = ref({
   notes: '',
   tax: 0
 })
+
+const fetchMasterItems = async () => {
+  try {
+    const response = await $fetch(`${config.public.apiBase}/items`, {
+      headers: { Authorization: `Bearer ${token.value}` }
+    })
+    masterItems.value = response
+  } catch (error) {
+    console.error('Gagal memuat katalog item', error)
+  }
+}
+
+const handleItemSelect = (index, event) => {
+  const selectedItemId = event.target.value
+  const selectedItem = masterItems.value.find(item => item.id == selectedItemId)
+
+  if (selectedItem) {
+    items.value[index].description = selectedItem.name
+    items.value[index].unit_price = selectedItem.price
+  }
+
+  event.target.value = ""
+}
 
 const items = ref([
   { description: '', quantity: 1, unit_price: 0 }
@@ -56,7 +81,7 @@ const saveInvoice = async () => {
   isLoading.value = true
 
   if (!form.value.client_id) {
-    alert('Pilih klien terlebih dahulu!')
+    $swal.fire({ icon: 'warning', title: 'Oops...', text: 'Pilih klien terlebih dahulu!' })
     isLoading.value = false
     return
   }
@@ -76,16 +101,24 @@ const saveInvoice = async () => {
       body: payload
     })
 
+    $swal.fire({
+      toast: true, position: 'top-end', icon: 'success', title: 'Invoice berhasil dibuat!',
+      showConfirmButton: false, timer: 3000, timerProgressBar: true
+    })
+
     navigateTo('/invoices')
   } catch (error) {
-    alert('Gagal menyimpan invoice. Periksa kembali form Anda.')
+    $swal.fire({ icon: 'error', title: 'Gagal', text: 'Gagal menyimpan invoice. Periksa kembali form Anda.' })
     console.error(error)
   } finally {
     isLoading.value = false
   }
 }
 
-onMounted(() => fetchClients())
+onMounted(() => {
+  fetchClients()
+  fetchMasterItems()
+})
 </script>
 
 <template>
@@ -139,22 +172,36 @@ onMounted(() => fetchClients())
 
           <div class="space-y-3">
             <div class="grid grid-cols-12 gap-2 text-xs font-medium text-gray-500 uppercase px-2">
-              <div class="col-span-5">Deskripsi</div>
-              <div class="col-span-2">Qty</div>
+              <div class="col-span-3">Pilih Katalog</div>
+              <div class="col-span-3">Deskripsi / Nama Jasa</div>
+              <div class="col-span-1">Qty</div>
               <div class="col-span-3">Harga Satuan (Rp)</div>
               <div class="col-span-2 text-right">Aksi</div>
             </div>
 
-            <div v-for="(item, index) in items" :key="index" class="grid grid-cols-12 gap-2 items-center bg-gray-50 p-2 rounded-lg">
-              <div class="col-span-5">
-                <input v-model="item.description" type="text" placeholder="Nama layanan..." required class="w-full border rounded-md px-2 py-1.5 text-sm">
+            <div v-for="(item, index) in items" :key="index" class="grid grid-cols-12 gap-2 items-center bg-gray-50 p-2 rounded-lg mb-2">
+
+              <div class="col-span-3">
+                <select @change="handleItemSelect(index, $event)" class="w-full border rounded-md px-2 py-1.5 text-sm bg-white focus:ring-blue-500 focus:border-blue-500">
+                  <option value="" selected>-- Isi Cepat --</option>
+                  <option v-for="master in masterItems" :key="master.id" :value="master.id">
+                    {{ master.name }} (Rp {{ master.price.toLocaleString('id-ID') }})
+                  </option>
+                </select>
               </div>
-              <div class="col-span-2">
+
+              <div class="col-span-3">
+                <input v-model="item.description" type="text" placeholder="Ketik manual..." required class="w-full border rounded-md px-2 py-1.5 text-sm">
+              </div>
+
+              <div class="col-span-1">
                 <input v-model="item.quantity" type="number" min="1" required class="w-full border rounded-md px-2 py-1.5 text-sm">
               </div>
+
               <div class="col-span-3">
                 <input v-model="item.unit_price" type="number" min="0" required class="w-full border rounded-md px-2 py-1.5 text-sm">
               </div>
+
               <div class="col-span-2 text-right">
                 <button type="button" @click="removeItemRow(index)" :disabled="items.length === 1" class="text-red-500 hover:text-red-700 text-sm font-medium disabled:opacity-50">
                   Hapus
@@ -200,3 +247,4 @@ onMounted(() => fetchClients())
     </div>
   </div>
 </template>
+

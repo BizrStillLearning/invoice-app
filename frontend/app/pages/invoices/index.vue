@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 
 const token = useCookie('auth_token')
 const config = useRuntimeConfig()
+const { $swal } = useNuxtApp()
 
 if (!token.value) navigateTo('/login')
 
@@ -23,29 +24,66 @@ const fetchInvoices = async () => {
 }
 
 const markAsPaid = async (id) => {
-  if (!confirm('Tandai tagihan ini sebagai Lunas?')) return
-  try {
-    await $fetch(`${config.public.apiBase}/invoices/${id}`, {
-      method: 'PUT',
-      headers: { Authorization: `Bearer ${token.value}` },
-      body: { status: 'paid' }
-    })
-    await fetchInvoices()
-  } catch (error) {
-    alert('Gagal memperbarui status.')
+  const result = await $swal.fire({
+    title: 'Tandai sebagai Lunas?',
+    text: "Status tagihan akan berubah menjadi dibayar.",
+    icon: 'info', showCancelButton: true, confirmButtonColor: '#10b981',
+    cancelButtonColor: '#6b7280', confirmButtonText: 'Ya, Lunas!', cancelButtonText: 'Batal'
+  })
+
+  if (result.isConfirmed) {
+    try {
+      await $fetch(`${config.public.apiBase}/invoices/${id}`, {
+        method: 'PUT', headers: { Authorization: `Bearer ${token.value}` },
+        body: { status: 'paid' }
+      })
+      await fetchInvoices()
+      $swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Status diperbarui!', showConfirmButton: false, timer: 2000 })
+    } catch (error) {
+      $swal.fire('Gagal!', 'Terjadi kesalahan sistem.', 'error')
+    }
+  }
+}
+
+const markAsUnpaid = async (id) => {
+  const result = await $swal.fire({
+    title: 'Batalkan status Lunas?',
+    icon: 'warning', showCancelButton: true, confirmButtonColor: '#f59e0b',
+    cancelButtonColor: '#6b7280', confirmButtonText: 'Ya, Batalkan!', cancelButtonText: 'Tutup'
+  })
+
+  if (result.isConfirmed) {
+    try {
+      await $fetch(`${config.public.apiBase}/invoices/${id}`, {
+        method: 'PUT', headers: { Authorization: `Bearer ${token.value}` },
+        body: { status: 'unpaid' }
+      })
+      await fetchInvoices()
+      $swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Status dibatalkan!', showConfirmButton: false, timer: 2000 })
+    } catch (error) {
+      $swal.fire('Gagal!', 'Terjadi kesalahan sistem.', 'error')
+    }
   }
 }
 
 const deleteInvoice = async (id) => {
-  if (!confirm('Yakin ingin menghapus invoice ini secara permanen?')) return
-  try {
-    await $fetch(`${config.public.apiBase}/invoices/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token.value}` }
-    })
-    await fetchInvoices()
-  } catch (error) {
-    alert('Gagal menghapus invoice.')
+  const result = await $swal.fire({
+    title: 'Hapus invoice ini?',
+    text: "Data tagihan dan rekamannya akan hilang permanen!",
+    icon: 'error', showCancelButton: true, confirmButtonColor: '#ef4444',
+    cancelButtonColor: '#6b7280', confirmButtonText: 'Ya, Hapus!', cancelButtonText: 'Batal'
+  })
+
+  if (result.isConfirmed) {
+    try {
+      await $fetch(`${config.public.apiBase}/invoices/${id}`, {
+        method: 'DELETE', headers: { Authorization: `Bearer ${token.value}` }
+      })
+      await fetchInvoices()
+      $swal.fire('Terhapus!', 'Invoice berhasil dihapus.', 'success')
+    } catch (error) {
+      $swal.fire('Gagal!', 'Terjadi kesalahan sistem.', 'error')
+    }
   }
 }
 
@@ -61,20 +99,6 @@ const getStatusColor = (status) => {
     overdue: 'bg-red-100 text-red-700'
   }
   return colors[status] || colors.draft
-}
-
-const markAsUnpaid = async (id) => {
-  if (!confirm('Batalkan status Lunas tagihan ini?')) return
-  try {
-    await $fetch(`${config.public.apiBase}/invoices/${id}`, {
-      method: 'PUT',
-      headers: { Authorization: `Bearer ${token.value}` },
-      body: { status: 'unpaid' }
-    })
-    await fetchInvoices()
-  } catch (error) {
-    alert('Gagal memperbarui status.')
-  }
 }
 
 onMounted(() => fetchInvoices())
@@ -146,3 +170,4 @@ onMounted(() => fetchInvoices())
     </div>
   </div>
 </template>
+

@@ -66,6 +66,7 @@ onMounted(() => fetchStats())
         <div class="flex items-center space-x-4">
           <NuxtLink to="/clients" class="text-sm font-medium text-gray-600 hover:text-blue-600 transition-colors">Daftar Klien</NuxtLink>
           <NuxtLink to="/invoices" class="text-sm font-medium text-gray-600 hover:text-blue-600 transition-colors">Daftar Tagihan</NuxtLink>
+          <NuxtLink to="/items" class="text-sm font-medium text-gray-600 hover:text-blue-600 transition-colors">Katalog Item</NuxtLink>
           <button @click="handleLogout" class="rounded-lg bg-red-100 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-200 transition-colors">Logout</button>
         </div>
       </div>
@@ -91,3 +92,4 @@ onMounted(() => fetchStats())
     </div>
   </div>
 </template>
+

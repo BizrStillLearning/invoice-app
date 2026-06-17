@@ -8,6 +8,8 @@ use Illuminate\Http\Request;
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/public/invoices/{uuid}/pay', [InvoiceController::class, 'getSnapToken']);
+Route::get('/public/invoices/{uuid}', [InvoiceController::class, 'showPublic']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/invoices/dashboard-stats', [InvoiceController::class, 'statistics']);
@@ -26,4 +28,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::apiResource('clients', ClientController::class);
     Route::apiResource('invoices', InvoiceController::class);
+    Route::apiResource('items', ItemController::class);
 });
+

@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Invoice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Midtrans\Config;
+use Midtrans\Snap;
 
 class InvoiceController extends Controller
 {
@@ -128,4 +130,89 @@ class InvoiceController extends Controller
             'total_unpaid' => $totalUnpaid,
         ]);
     }
+
+    public function showPublic($uuid)
+    {
+        $invoice = Invoice::with(['client', 'items', 'user:id,name,email'])
+            ->where('uuid', $uuid)
+            ->firstOrFail();
+
+        return response()->json($invoice);
+    }
+
+    public function getSnapToken(Request $request, $uuid)
+    {
+        $invoice = Invoice::with(['client', 'items'])->where('uuid', $uuid)->firstOrFail();
+
+        if ($invoice->status === 'paid') {
+            return response()->json(['message' => 'Tagihan sudah lunas'], 400);
+        }
+
+        Config::$serverKey = env('MIDTRANS_SERVER_KEY');
+        Config::$isProduction = env('MIDTRANS_IS_PRODUCTION', false);
+        Config::$isSanitized = true;
+        Config::$is3ds = true;
+
+        $item_details = [];
+        foreach ($invoice->items as $item) {
+            $item_details[] = [
+                'id' => $item->id,
+                'price' => (int) $item->unit_price,
+                'quantity' => $item->quantity,
+                'name' => substr($item->description, 0, 50)
+            ];
+        }
+
+        $params = [
+            'transaction_details' => [
+                'order_id' => $invoice->invoice_number,
+                'gross_amount' => (int) $invoice->total,
+            ],
+            'customer_details' => [
+                'first_name' => $invoice->client->name,
+                'email' => $invoice->client->email ?? 'klien@example.com',
+                'phone' => $invoice->client->phone ?? '08111222333',
+            ],
+            'item_details' => $item_details
+        ];
+
+        try {
+            $snapToken = Snap::getSnapToken($params);
+            return response()->json(['snap_token' => $snapToken]);
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function handleWebhook(Request $request)
+    {
+        $payload = $request->all();
+
+        $orderId = $payload['order_id'];
+        $statusCode = $payload['status_code'];
+        $grossAmount = $payload['gross_amount'];
+        $serverKey = env('MIDTRANS_SERVER_KEY');
+
+        $signatureKey = hash('sha512', $orderId . $statusCode . $grossAmount . $serverKey);
+
+        if ($signatureKey !== $payload['signature_key']) {
+            return response()->json(['message' => 'Invalid signature'], 403);
+        }
+
+        $invoice = Invoice::where('invoice_number', $orderId)->first();
+        if (!$invoice) {
+            return response()->json(['message' => 'Invoice tidak ditemukan'], 404);
+        }
+
+        $transactionStatus = $payload['transaction_status'];
+
+        if ($transactionStatus == 'capture' || $transactionStatus == 'settlement') {
+            $invoice->update(['status' => 'paid']);
+        } elseif ($transactionStatus == 'cancel' || $transactionStatus == 'deny' || $transactionStatus == 'expire') {
+            $invoice->update(['status' => 'unpaid']);
+        }
+
+        return response()->json(['message' => 'Status berhasil diupdate']);
+    }
 }
+
